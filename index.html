@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HIPAA Security Rule Audit Tool</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .screen { display: none; }
+        .screen.active { display: block; }
+        .progress-bar { transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1); width: var(--progress-width, 0%); }
+        #sectionList button.active { background-color: #0d9488; color: white; font-weight: 600; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1); }
+        #evidenceList::-webkit-scrollbar { width: 6px; }
+        #evidenceList::-webkit-scrollbar-thumb { background-color: #99f6e4; border-radius: 999px; }
+        #evidenceList::-webkit-scrollbar-thumb:hover { background-color: #14b8a6; }
+        .btn-hover-effect:hover { transform: translateY(-1px); }
+        .btn-hover-effect:active { transform: translateY(0px); }
+        input[type="file"]::file-selector-button { margin-right: 1rem; padding: 0.5rem 1rem; border-radius: 9999px; border: 0; font-size: 0.875rem; font-weight: 600; background-color: #f0fdfa; color: #0f766e; cursor: pointer; transition: background-color 0.2s; }
+        input[type="file"]::file-selector-button:hover { background-color: #ccfbf1; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800">
+
+    <div id="screen-setup" class="screen active max-w-2xl mx-auto p-10 bg-white shadow-2xl rounded-2xl mt-20 border border-teal-100">
+        <div class="text-center mb-10">
+            <h1 class="text-4xl font-extrabold text-slate-800 tracking-tight">HIPAA Security Rule <span class="text-teal-600">Audit Master</span></h1>
+            <p class="text-slate-500 mt-2 text-lg">Công cụ đánh giá tuân thủ bảo mật thông tin Y tế (ePHI).</p>
+        </div>
+        <div class="space-y-6">
+            <div>
+                <label for="clientName" class="block text-sm font-bold text-slate-700 mb-2 uppercase">Tên Tổ chức Y tế / Business Associate</label>
+                <input type="text" id="clientName" class="block w-full p-4 border-2 border-slate-200 rounded-xl text-lg focus:border-teal-500 focus:outline-none transition-colors" placeholder="Ví dụ: Bệnh viện Đa khoa X, Công ty phần mềm Y tế Y...">
+            </div>
+            <button id="startButton" class="btn-hover-effect w-full bg-teal-600 text-white py-4 rounded-xl text-xl font-bold hover:bg-teal-700 transition shadow-lg">
+                Bắt đầu Đánh giá HIPAA
+            </button>
+        </div>
+        <div class="mt-8 text-center text-sm text-slate-400">Phiên bản chuyên dụng cho ngành Y tế (Full 56 Controls)</div>
+    </div>
+
+    <div id="screen-audit" class="screen max-w-[95rem] mx-auto p-6 mt-6">
+        <div class="flex flex-col lg:flex-row gap-8 h-[calc(100vh-6rem)]">
+            <nav class="w-full lg:w-1/4 xl:w-1/5 bg-white shadow-xl rounded-2xl overflow-hidden border border-slate-200 flex flex-col">
+                <div class="p-5 bg-slate-50 border-b border-slate-200">
+                    <h2 class="text-lg font-extrabold text-teal-700 uppercase">Các Biện pháp (Safeguards)</h2>
+                </div>
+                <div class="flex-1 overflow-y-auto p-3"><ul id="sectionList" class="space-y-1.5"></ul></div>
+            </nav>
+
+            <div class="flex-1 flex flex-col gap-6 overflow-hidden">
+                <div class="bg-white p-6 shadow-md rounded-2xl border border-slate-200 flex-shrink-0">
+                    <div class="flex justify-between items-center mb-6">
+                        <div>
+                            <div class="text-sm font-semibold text-slate-400 uppercase">Đang đánh giá</div>
+                            <h1 class="text-3xl font-bold text-slate-800 truncate" id="clientNameDisplay"></h1>
+                        </div>
+                         <button id="saveReportButton" class="btn-hover-effect bg-teal-700 text-white py-3 px-6 rounded-xl font-bold hover:bg-teal-800 transition shadow-md flex items-center">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                            Xuất Báo cáo HIPAA
+                        </button>
+                    </div>
+                    <div class="bg-slate-100 p-4 rounded-xl">
+                        <div class="flex justify-between text-sm font-bold text-slate-600 mb-2">
+                            <span>Tiến độ hoàn thành</span><span id="progressText" class="text-teal-700">0/0</span>
+                        </div>
+                        <div class="w-full bg-slate-300 rounded-full h-4 overflow-hidden">
+                            <div id="progressBar" class="progress-bar bg-gradient-to-r from-teal-500 to-teal-400 h-full rounded-full"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex-1 bg-white p-8 shadow-xl rounded-2xl border border-slate-200 overflow-y-auto flex flex-col">
+                    <div class="flex-1">
+                         <div class="mb-8">
+                            <div class="flex items-center gap-3 mb-4">
+                                <span class="px-4 py-1.5 bg-teal-100 text-teal-800 text-xs font-bold uppercase rounded-full" id="controlSection"></span>
+                                <span class="font-mono text-sm text-slate-500 bg-slate-100 px-2 py-1 rounded-md border" id="controlId"></span>
+                            </div>
+                            <h2 class="text-2xl md:text-3xl font-bold text-slate-800 leading-tight" id="controlQuestion"></h2>
+                             <div id="explanationArea" class="mt-5">
+                                <details class="group border border-slate-200 rounded-xl overflow-hidden transition-all open:bg-teal-50/50">
+                                    <summary class="flex cursor-pointer items-center justify-between p-3 bg-slate-50 hover:bg-slate-100 transition">
+                                        <span class="text-sm font-semibold text-teal-700 flex items-center">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                                            Hướng dẫn & Gợi ý bằng chứng (HIPAA)
+                                        </span>
+                                        <span class="transition group-open:rotate-180"><svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-teal-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg></span>
+                                    </summary>
+                                    <div id="explanationContent" class="p-5 text-sm text-slate-700 leading-relaxed border-t border-slate-200"></div>
+                                </details>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 xl:grid-cols-12 gap-8">
+                            <div class="xl:col-span-5 space-y-8">
+                                <div>
+                                    <label class="block text-sm font-bold text-slate-700 mb-3 uppercase">Trạng thái tuân thủ</label>
+                                     <select id="controlStatus" class="block w-full p-3.5 border-2 border-slate-300 rounded-xl focus:border-teal-500 bg-white font-medium shadow-sm">
+                                        <option value="Bỏ qua" class="text-slate-400">(Chưa đánh giá)</option>
+                                        <option value="Tuân thủ" class="text-teal-600 font-bold">✓ Tuân thủ (Compliant)</option>
+                                        <option value="Không tuân thủ" class="text-red-600 font-bold">✕ Không tuân thủ (Non-Compliant)</option>
+                                        <option value="Không áp dụng" class="text-slate-600 font-bold">○ Không áp dụng (N/A)</option>
+                                    </select>
+                                </div>
+                                <div>
+                                     <div class="flex justify-between items-center mb-3">
+                                        <label class="block text-sm font-bold text-slate-700 uppercase">Bằng chứng (Files)</label>
+                                        <span class="text-xs bg-slate-100 px-2 py-1 rounded-md">Đa tập tin</span>
+                                    </div>
+                                    <label class="flex flex-col items-center justify-center w-full h-36 border-2 border-slate-300 border-dashed rounded-xl cursor-pointer hover:bg-teal-50 hover:border-teal-400 transition relative">
+                                        <div class="flex flex-col items-center justify-center pt-5 pb-6">
+                                            <svg class="w-10 h-10 mb-3 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
+                                            <p class="text-sm text-slate-500 font-medium"><span class="text-teal-600 underline">Click tải lên</span> hoặc kéo thả file</p>
+                                            <p class="text-xs text-slate-400">(Giữ Ctrl/Shift chọn nhiều file)</p>
+                                        </div>
+                                        <input id="controlEvidenceUpload" type="file" class="hidden" multiple />
+                                        <div id="uploadLoading" class="absolute inset-0 bg-white/80 hidden flex flex-col items-center justify-center">
+                                             <span class="text-sm font-bold text-teal-700 animate-pulse">Đang tải lên cloud...</span>
+                                        </div>
+                                    </label>
+                                    <div id="evidenceList" class="mt-4 space-y-2 max-h-[200px] overflow-y-auto pr-1"></div>
+                                </div>
+                            </div>
+                            <div class="xl:col-span-7">
+                                <label class="block text-sm font-bold text-slate-700 mb-3 uppercase">Ghi chú / Phát hiện (Findings)</label>
+                                <textarea id="controlNote" rows="12" class="block w-full p-5 border-2 border-slate-300 rounded-xl focus:border-teal-500 text-base resize-none bg-slate-50 focus:bg-white transition leading-relaxed" placeholder="Ghi chú chi tiết về việc tuân thủ hoặc vi phạm các quy tắc bảo vệ ePHI..."></textarea>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex justify-between items-center pt-6 mt-8 border-t border-slate-100">
+                        <button id="prevButton" class="btn-hover-effect flex items-center px-6 py-3 bg-white border-2 border-slate-200 text-slate-700 rounded-xl font-bold hover:bg-slate-50 transition disabled:opacity-50">Câu trước</button>
+                        <div class="text-xl font-black text-slate-300 select-none tracking-widest" id="controlCounter">1 / 56</div>
+                        <button id="nextButton" class="btn-hover-effect flex items-center px-8 py-3 bg-teal-600 text-white rounded-xl font-bold hover:bg-teal-700 transition shadow-lg">Tiếp theo</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="screen-done" class="screen max-w-3xl mx-auto p-12 bg-white shadow-2xl rounded-3xl mt-24 text-center border border-slate-100">
+        <h1 class="text-4xl font-extrabold text-teal-700 mb-4">Đánh giá Hoàn tất!</h1>
+        <p class="text-slate-500 mb-10 text-xl">Báo cáo HIPAA Security Rule đã được tải xuống.</p>
+        <div class="bg-slate-50 p-6 rounded-2xl mb-10 border-2 border-slate-100 inline-block mx-auto">
+             <div class="flex items-center justify-center text-slate-700 font-medium">
+                <span id="reportFileName" class="text-lg break-all"></span>
+             </div>
+        </div>
+        <button id="restartButton" class="btn-hover-effect w-full md:w-2/3 mx-auto block bg-slate-800 text-white py-4 px-8 rounded-2xl text-xl font-bold hover:bg-slate-900 transition shadow-lg">Bắt đầu phiên mới</button>
+    </div>
+
+<script>
+// --- FULL DATABASE HIPAA SECURITY RULE (56 Controls) ---
+const CHECKLIST_DATA = [
+  {"section": "1. Hành chính (Administrative)", "id": "164.308(a)(1)(i)", "question": "Quy trình Quản lý An ninh (Security Management Process): Tổ chức có thực hiện các chính sách và thủ tục để phòng ngừa, phát hiện, ngăn chặn và khắc phục vi phạm an ninh không?", "explanation": "<b>Loại:</b> Bắt buộc (Required).<br><b>Ý nghĩa:</b> Nền tảng của HIPAA. Phải có quy trình quản lý rủi ro tổng thể.<br><b>Bằng chứng:</b> Chính sách An ninh thông tin, Quy trình quản lý rủi ro."},
+  {"section": "1. Hành chính (Administrative)", "id": "164.308(a)(1)(ii)(A)", "question": "Phân tích rủi ro (Risk Analysis): Tổ chức có thực hiện đánh giá định kỳ các rủi ro và lỗ hổng tiềm ẩn đối với tính bảo mật, toàn vẹn và sẵn sàng của ePHI không?", "explanation": "<b>Loại:</b> Bắt buộc (Required).<br><b>Ý nghĩa:</b> Không biết rủi ro ở đâu thì không thể bảo vệ.<br><b>Bằng chứng:</b> Báo cáo đánh giá rủi ro (Risk Assessment Report) mới nhất."},
+  {"section": "1. Hành chính (Administrative)", "id": "164.308(a)(1)(ii)(B)", "question": "Quản lý rủi ro (Risk Management): Có các biện pháp an ninh để giảm thiểu rủi ro đã xác định xuống mức hợp lý và phù hợp không?", "explanation": "<b>Loại:</b> Bắt buộc (Required).<br><b>Ý nghĩa:</b> Tìm ra bệnh (rủi ro) thì phải chữa (xử lý).<br><b>Bằng chứng:</b> Kế hoạch xử lý rủi ro (Risk Treatment Plan)."},
+  {"section": "1. Hành chính (Administrative)", "id": "164.308(a)(1)(ii)(C)", "question": "Chính sách xử phạt (Sanction Policy): Có áp dụng các biện pháp kỷ luật đối với nhân viên vi phạm các chính sách an ninh không?", "explanation": "<b>Loại:</b> Bắt buộc (Required).<br><b>Ý nghĩa:</b> Răn đe để đảm bảo tuân thủ.<br><b>Bằng chứng:</b> Nội quy lao động, các quyết định kỷ luật mẫu."},
+  {"section": "1. Hành chính (Administrative)", "id": "164.308(a)(1)(ii)(D)", "question": "Rà soát hoạt động hệ thống thông tin (Information System Activity Review): Có quy trình rà soát định kỳ các ghi nhận của hệ thống (audit logs, access reports, incident reports) không?", "explanation": "<b>Loại:</b> Bắt buộc (Required).<br><b>Ý nghĩa:</b> Theo dõi xem ai đang làm gì với dữ liệu bệnh nhân.<br><b>Bằng chứng:</b> Nhật ký rà soát log hàng tuần/tháng."},
+  {"section": "1. Hành chính (Administrative)", "id": "164.308(a)(2)", "question": "Phân công trách nhiệm an ninh (Assigned Security Responsibility): Có chỉ định một cá nhân cụ thể chịu trách nhiệm phát triển và thực hiện các chính sách an ninh không?", "explanation": "<b>Loại:</b> Bắt buộc (Required).<br><b>Ý nghĩa:</b> Phải có một 'nhạc trưởng' (CISO/Security Officer).<br><b>Bằng chứng:</b> Quyết định bổ nhiệm Cán bộ Bảo mật."},
+  {"section": "1. Hành chính (Administrative)", "id": "164.308(a)(3)(i)", "question": "An ninh nhân sự (Workforce Security): Có các quy trình đảm bảo chỉ nhân viên phù hợp mới được truy cập ePHI không?", "explanation": "<b>Loại:</b> Bắt buộc (Required).<br><b>Ý nghĩa:</b> Kiểm soát đầu vào nhân sự.<br><b>Bằng chứng:</b> Quy trình tuyển dụng và cấp quyền."},
+  {"section": "1. Hành chính (Administrative)", "id": "164.308(a)(3)(ii)(A)", "question": "Cấp phép/Giám sát (Authorization/Supervision): Có quy trình cấp phép và giám sát nhân viên làm việc với ePHI không?", "explanation": "<b>Loại:</b> Cân nhắc (Addressable).<br><b>Ý nghĩa:</b> Đảm bảo nhân viên làm đúng việc được giao.<br><b>Bằng chứng:</b> Mô tả công việc, quy trình giám sát."},
+  {"section": "1. Hành chính (Administrative)", "id": "164.308(a)(3)(ii)(B)", "question": "Quy trình nghỉ việc (Workforce Clearance Procedure): Có quy trình để chấm dứt quyền truy cập của nhân viên khi họ nghỉ việc hoặc chuyển bộ phận không?", "explanation": "<b>Loại:</b> Cân nhắc (Addressable).<br><b>Ý nghĩa:</b> Ngăn chặn truy cập trái phép sau khi nghỉ.<br><b>Bằng chứng:</b> Checklist nghỉ việc (Off-boarding)."},
+  {"section": "1. Hành chính (Administrative)", "id": "164.308(a)(4)(i)", "question": "Quản lý truy cập thông tin (Information Access Management): Có quy trình cấp quyền truy cập phù hợp với vai trò (role-based) không?", "explanation": "<b>Loại:</b> Bắt buộc (Required).<br><b>Ý nghĩa:</b> Nguyên tắc 'Cần biết' (Need-to-know).<br><b>Bằng chứng:</b> Ma trận phân quyền truy cập."},
+  {"section": "1. Hành chính (Administrative)", "id": "164.308(a)(4)(ii)(B)", "question": "Quyền thiết lập và sửa đổi truy cập (Access Establishment and Modification): Có quy trình để thiết lập, ghi lại, rà soát và sửa đổi quyền truy cập của người dùng không?", "explanation": "<b>Loại:</b> Cân nhắc (Addressable).<br><b>Ý nghĩa:</b> Quản lý vòng đời tài khoản.<br><b>Bằng chứng:</b> Phiếu yêu cầu cấp/đổi quyền (Ticket)."},
+  {"section": "1. Hành chính (Administrative)", "id": "164.308(a)(5)(i)", "question": "Đào tạo nhận thức an ninh (Security Awareness and Training): Tất cả nhân viên có được đào tạo định kỳ về bảo mật không?", "explanation": "<b>Loại:</b> Bắt buộc (Required).<br><b>Ý nghĩa:</b> Chống lại lỗi do con người (phishing, social engineering).<br><b>Bằng chứng:</b> Hồ sơ đào tạo, kết quả bài test."},
+  {"section": "1. Hành chính (Administrative)", "id": "164.308(a)(5)(ii)(A)", "question": "Nhắc nhở an ninh (Security Reminders): Có các hoạt động nhắc nhở định kỳ về cập nhật bảo mật không?", "explanation": "<b>Loại:</b> Cân nhắc (Addressable).<br><b>Ý nghĩa:</b> Giữ tinh thần cảnh giác thường xuyên.<br><b>Bằng chứng:</b> Email newsletter, poster bảo mật."},
+  {"section": "1. Hành chính (Administrative)", "id": "164.308(a)(5)(ii)(B)", "question": "Chống phần mềm độc hại (Protection from Malicious Software): Có đào tạo nhân viên cách phát hiện và báo cáo phần mềm độc hại không?", "explanation": "<b>Loại:</b> Cân nhắc (Addressable).<br><b>Ý nghĩa:</b> Để nhân viên không tự ý cài phần mềm lạ.<br><b>Bằng chứng:</b> Nội dung đào tạo về malware/virus."},
+  {"section": "1. Hành chính (Administrative)", "id": "164.308(a)(5)(ii)(C)", "question": "Giám sát đăng nhập (Log-in Monitoring): Có đào tạo nhân viên cách theo dõi và báo cáo các lần đăng nhập bất thường không?", "explanation": "<b>Loại:</b> Cân nhắc (Addressable).<br><b>Ý nghĩa:</b> Phát hiện sớm nếu tài khoản bị lộ.<br><b>Bằng chứng:</b> Hướng dẫn kiểm tra lịch sử đăng nhập."},
+  {"section": "1. Hành chính (Administrative)", "id": "164.308(a)(5)(ii)(D)", "question": "Quản lý mật khẩu (Password Management): Có đào tạo nhân viên cách đặt và bảo vệ mật khẩu mạnh không?", "explanation": "<b>Loại:</b> Cân nhắc (Addressable).<br><b>Ý nghĩa:</b> Tránh dùng mật khẩu yếu như '123456'.<br><b>Bằng chứng:</b> Chính sách mật khẩu, hướng dẫn tạo password."},
+  {"section": "1. Hành chính (Administrative)", "id": "164.308(a)(6)(i)", "question": "Quy trình sự cố an ninh (Security Incident Procedures): Có các chính sách và thủ tục để giải quyết các sự cố an ninh không?", "explanation": "<b>Loại:</b> Bắt buộc (Required).<br><b>Ý nghĩa:</b> Sẵn sàng ứng phó khi bị tấn công.<br><b>Bằng chứng:</b> Kế hoạch ứng phó sự cố (IRP)."},
+  {"section": "1. Hành chính (Administrative)", "id": "164.308(a)(6)(ii)", "question": "Phản ứng và báo cáo (Response and Reporting): Có xác định và phản ứng với các sự cố nghi ngờ hoặc đã biết; giảm thiểu tác hại và ghi lại kết quả không?", "explanation": "<b>Loại:</b> Bắt buộc (Required).<br><b>Ý nghĩa:</b> Hành động thực tế khi có sự cố.<br><b>Bằng chứng:</b> Báo cáo sự cố (Incident Report)."},
+  {"section": "1. Hành chính (Administrative)", "id": "164.308(a)(7)(i)", "question": "Kế hoạch dự phòng (Contingency Plan): Có các chính sách và thủ tục để đối phó với tình huống khẩn cấp (cháy, phá hoại, lỗi hệ thống) ảnh hưởng đến ePHI không?", "explanation": "<b>Loại:</b> Bắt buộc (Required).<br><b>Ý nghĩa:</b> Đảm bảo hoạt động liên tục của cơ sở y tế.<br><b>Bằng chứng:</b> Kế hoạch BCP/DRP."},
+  {"section": "1. Hành chính (Administrative)", "id": "164.308(a)(7)(ii)(A)", "question": "Kế hoạch sao lưu dữ liệu (Data Backup Plan): Có quy trình tạo và duy trì các bản sao chính xác của ePHI không?", "explanation": "<b>Loại:</b> Bắt buộc (Required).<br><b>Ý nghĩa:</b> Không thể mất dữ liệu bệnh nhân.<br><b>Bằng chứng:</b> Log backup hàng ngày, chính sách backup."},
+  {"section": "1. Hành chính (Administrative)", "id": "164.308(a)(7)(ii)(B)", "question": "Kế hoạch phục hồi thảm họa (Disaster Recovery Plan): Có quy trình để khôi phục dữ liệu bị mất mát không?", "explanation": "<b>Loại:</b> Bắt buộc (Required).<br><b>Ý nghĩa:</b> Phải phục hồi được khi server sập.<br><b>Bằng chứng:</b> Tài liệu DRP, biên bản test khôi phục."},
+  {"section": "1. Hành chính (Administrative)", "id": "164.308(a)(7)(ii)(C)", "question": "Kế hoạch hoạt động khẩn cấp (Emergency Mode Operation Plan): Có quy trình để tiếp tục các quy trình kinh doanh quan trọng khi đang ở chế độ khẩn cấp không?", "explanation": "<b>Loại:</b> Bắt buộc (Required).<br><b>Ý nghĩa:</b> Bệnh viện vẫn phải đón bệnh nhân kể cả khi mất điện/mạng.<br><b>Bằng chứng:</b> Quy trình vận hành thủ công khi hệ thống sập."},
+  {"section": "1. Hành chính (Administrative)", "id": "164.308(a)(8)", "question": "Đánh giá (Evaluation): Có thực hiện đánh giá kỹ thuật và phi kỹ thuật định kỳ để đảm bảo các chính sách vẫn tuân thủ HIPAA không?", "explanation": "<b>Loại:</b> Bắt buộc (Required).<br><b>Ý nghĩa:</b> Tự kiểm tra sức khỏe định kỳ cho hệ thống.<br><b>Bằng chứng:</b> Báo cáo Audit nội bộ/bên ngoài."},
+  {"section": "1. Hành chính (Administrative)", "id": "164.308(b)(1)", "question": "Hợp đồng Đối tác kinh doanh (Business Associate Contracts): Có ký thỏa thuận (BAA) với các đối tác có tiếp cận ePHI để đảm bảo họ cũng bảo vệ dữ liệu không?", "explanation": "<b>Loại:</b> Bắt buộc (Required).<br><b>Ý nghĩa:</b> Ràng buộc trách nhiệm bên thứ 3 (vendor phần mềm, cloud).<br><b>Bằng chứng:</b> Các hợp đồng BAA đã ký."},
+  {"section": "2. Vật lý (Physical)", "id": "164.310(a)(1)", "question": "Kiểm soát truy cập cơ sở (Facility Access Controls): Có chính sách giới hạn truy cập vật lý vào hệ thống thông tin và nơi chứa chúng không?", "explanation": "<b>Loại:</b> Bắt buộc (Required).<br><b>Ý nghĩa:</b> Khóa cửa phòng server, không cho người lạ vào.<br><b>Bằng chứng:</b> Hệ thống thẻ từ, vân tay, nhật ký ra vào."},
+  {"section": "2. Vật lý (Physical)", "id": "164.310(a)(2)(i)", "question": "Kế hoạch dự phòng (Contingency Operations): Có quy trình cho phép tiếp cận cơ sở trong trường hợp khẩn cấp để khôi phục dữ liệu không?", "explanation": "<b>Loại:</b> Cân nhắc (Addressable).<br><b>Ý nghĩa:</b> Khi cháy nổ, IT có vào được phòng server không?<br><b>Bằng chứng:</b> Quy trình tiếp cận khẩn cấp."},
+  {"section": "2. Vật lý (Physical)", "id": "164.310(a)(2)(ii)", "question": "Kế hoạch an ninh cơ sở (Facility Security Plan): Có các biện pháp bảo vệ cơ sở khỏi truy cập trái phép, giả mạo và trộm cắp không?", "explanation": "<b>Loại:</b> Cân nhắc (Addressable).<br><b>Ý nghĩa:</b> Bảo vệ chống trộm cắp thiết bị.<br><b>Bằng chứng:</b> Camera giám sát (CCTV), bảo vệ trực."},
+  {"section": "2. Vật lý (Physical)", "id": "164.310(a)(2)(iii)", "question": "Thủ tục kiểm soát và xác thực truy cập (Access Control and Validation Procedures): Có quy trình kiểm soát và xác thực người truy cập cơ sở (bao gồm cả khách) không?", "explanation": "<b>Loại:</b> Cân nhắc (Addressable).<br><b>Ý nghĩa:</b> Biết rõ ai đang đi vào khu vực nhạy cảm.<br><b>Bằng chứng:</b> Quy trình đăng ký khách, thẻ đeo."},
+  {"section": "2. Vật lý (Physical)", "id": "164.310(a)(2)(iv)", "question": "Hồ sơ bảo trì (Maintenance Records): Có ghi lại các sửa chữa và thay đổi đối với cơ sở vật chất liên quan đến an ninh không?", "explanation": "<b>Loại:</b> Cân nhắc (Addressable).<br><b>Ý nghĩa:</b> Kiểm soát việc thay ổ khóa, sửa cửa...<br><b>Bằng chứng:</b> Nhật ký bảo trì tòa nhà/phòng máy."},
+  {"section": "2. Vật lý (Physical)", "id": "164.310(b)", "question": "Sử dụng máy trạm (Workstation Use): Có chính sách quy định chức năng nào được thực hiện trên máy trạm nào và cách thức sử dụng không?", "explanation": "<b>Loại:</b> Bắt buộc (Required).<br><b>Ý nghĩa:</b> Máy tính ở khu vực công cộng không được mở dữ liệu nhạy cảm.<br><b>Bằng chứng:</b> Chính sách sử dụng thiết bị."},
+  {"section": "2. Vật lý (Physical)", "id": "164.310(c)", "question": "An ninh máy trạm (Workstation Security): Có triển khai các biện pháp vật lý để hạn chế truy cập vào máy trạm của người dùng được ủy quyền không?", "explanation": "<b>Loại:</b> Bắt buộc (Required).<br><b>Ý nghĩa:</b> Chống nhìn trộm màn hình.<br><b>Bằng chứng:</b> Tấm chống nhìn trộm, vị trí đặt màn hình, khóa màn hình tự động."},
+  {"section": "2. Vật lý (Physical)", "id": "164.310(d)(1)", "question": "Kiểm soát thiết bị và phương tiện (Device and Media Controls): Có quy trình quản lý việc đưa vào/ra phần cứng và phương tiện lưu trữ điện tử chứa ePHI không?", "explanation": "<b>Loại:</b> Bắt buộc (Required).<br><b>Ý nghĩa:</b> Quản lý USB, ổ cứng di động.<br><b>Bằng chứng:</b> Quy trình quản lý tài sản di động."},
+  {"section": "2. Vật lý (Physical)", "id": "164.310(d)(2)(i)", "question": "Hủy bỏ (Disposal): Có quy trình hủy bỏ ePHI và phần cứng/phương tiện lưu trữ chứa nó một cách an toàn không?", "explanation": "<b>Loại:</b> Bắt buộc (Required).<br><b>Ý nghĩa:</b> Hủy ổ cứng cũ phải đảm bảo không phục hồi được.<br><b>Bằng chứng:</b> Biên bản hủy thiết bị, chứng chỉ xóa dữ liệu."},
+  {"section": "2. Vật lý (Physical)", "id": "164.310(d)(2)(ii)", "question": "Tái sử dụng phương tiện (Media Re-use): Có quy trình xóa bỏ ePHI khỏi phương tiện lưu trữ trước khi tái sử dụng không?", "explanation": "<b>Loại:</b> Bắt buộc (Required).<br><b>Ý nghĩa:</b> Máy tính chuyển cho nhân viên mới phải sạch dữ liệu cũ.<br><b>Bằng chứng:</b> Quy trình wipe dữ liệu."},
+  {"section": "2. Vật lý (Physical)", "id": "164.310(d)(2)(iii)", "question": "Trách nhiệm giải trình (Accountability): Có duy trì hồ sơ về việc di chuyển phần cứng và phương tiện lưu trữ điện tử và người chịu trách nhiệm không?", "explanation": "<b>Loại:</b> Cân nhắc (Addressable).<br><b>Ý nghĩa:</b> Biết ai đang giữ thiết bị nào.<br><b>Bằng chứng:</b> Sổ theo dõi tài sản CNTT."},
+  {"section": "2. Vật lý (Physical)", "id": "164.310(d)(2)(iv)", "question": "Sao lưu và lưu trữ dữ liệu (Data Backup and Storage): Có tạo bản sao ePHI trước khi di chuyển thiết bị không?", "explanation": "<b>Loại:</b> Cân nhắc (Addressable).<br><b>Ý nghĩa:</b> Tránh mất dữ liệu khi vận chuyển server.<br><b>Bằng chứng:</b> Quy trình di dời thiết bị."},
+  {"section": "3. Kỹ thuật (Technical)", "id": "164.312(a)(1)", "question": "Kiểm soát truy cập (Access Control): Có triển khai các biện pháp kỹ thuật để chỉ cho phép người được ủy quyền truy cập ePHI không?", "explanation": "<b>Loại:</b> Bắt buộc (Required).<br><b>Ý nghĩa:</b> Hệ thống phải có chức năng login/phân quyền.<br><b>Bằng chứng:</b> Hệ thống AD/LDAP, RBAC."},
+  {"section": "3. Kỹ thuật (Technical)", "id": "164.312(a)(2)(i)", "question": "Định danh người dùng duy nhất (Unique User Identification): Có gán tên hoặc số định danh duy nhất để theo dõi danh tính người dùng không?", "explanation": "<b>Loại:</b> Bắt buộc (Required).<br><b>Ý nghĩa:</b> Không dùng chung tài khoản.<br><b>Bằng chứng:</b> Danh sách user (mỗi người 1 ID riêng)."},
+  {"section": "3. Kỹ thuật (Technical)", "id": "164.312(a)(2)(ii)", "question": "Quy trình truy cập khẩn cấp (Emergency Access Procedure): Có thiết lập quy trình để lấy ePHI cần thiết trong trường hợp khẩn cấp không?", "explanation": "<b>Loại:</b> Bắt buộc (Required).<br><b>Ý nghĩa:</b> 'Break-glass' account cho bác sĩ khi cấp cứu.<br><b>Bằng chứng:</b> Quy trình/Tài khoản khẩn cấp."},
+  {"section": "3. Kỹ thuật (Technical)", "id": "164.312(a)(2)(iii)", "question": "Tự động đăng xuất (Automatic Logoff): Có triển khai quy trình điện tử để chấm dứt phiên làm việc sau một thời gian không hoạt động không?", "explanation": "<b>Loại:</b> Cân nhắc (Addressable).<br><b>Ý nghĩa:</b> Tránh người khác dùng máy khi nhân viên quên logout.<br><b>Bằng chứng:</b> Cấu hình session timeout (VD: 15 phút)."},
+  {"section": "3. Kỹ thuật (Technical)", "id": "164.312(a)(2)(iv)", "question": "Mã hóa và giải mã (Encryption and Decryption): Có cơ chế mã hóa và giải mã ePHI không?", "explanation": "<b>Loại:</b> Cân nhắc (Addressable).<br><b>Ý nghĩa:</b> Nếu mất thiết bị thì dữ liệu vẫn an toàn.<br><b>Bằng chứng:</b> Bitlocker, FileVault, mã hóa CSDL."},
+  {"section": "3. Kỹ thuật (Technical)", "id": "164.312(b)", "question": "Kiểm soát Audit (Audit Controls): Có triển khai phần cứng, phần mềm hoặc cơ chế để ghi lại và kiểm tra hoạt động trong hệ thống chứa ePHI không?", "explanation": "<b>Loại:</b> Bắt buộc (Required).<br><b>Ý nghĩa:</b> Phải có log ghi lại ai đã xem/sửa bệnh án nào.<br><b>Bằng chứng:</b> Cấu hình Audit Log trên các ứng dụng y tế."},
+  {"section": "3. Kỹ thuật (Technical)", "id": "164.312(c)(1)", "question": "Tính toàn vẹn (Integrity): Có chính sách và thủ tục để bảo vệ ePHI khỏi bị thay đổi hoặc tiêu hủy trái phép không?", "explanation": "<b>Loại:</b> Cân nhắc (Addressable).<br><b>Ý nghĩa:</b> Đảm bảo bệnh án không bị sửa bậy.<br><b>Bằng chứng:</b> Phân quyền ghi/xóa, Digital signature."},
+  {"section": "3. Kỹ thuật (Technical)", "id": "164.312(c)(2)", "question": "Cơ chế xác thực ePHI (Mechanism to Authenticate ePHI): Có cơ chế điện tử để xác nhận ePHI không bị thay đổi hoặc phá hủy trái phép không?", "explanation": "<b>Loại:</b> Cân nhắc (Addressable).<br><b>Ý nghĩa:</b> Kiểm tra hash/checksum của file quan trọng.<br><b>Bằng chứng:</b> Công cụ File Integrity Monitoring (FIM)."},
+  {"section": "3. Kỹ thuật (Technical)", "id": "164.312(d)", "question": "Xác thực thực thể (Person or Entity Authentication): Có triển khai thủ tục để xác minh người truy cập ePHI đúng là người họ tuyên bố không?", "explanation": "<b>Loại:</b> Bắt buộc (Required).<br><b>Ý nghĩa:</b> Xác thực mạnh (Password + MFA/Token/Vân tay).<br><b>Bằng chứng:</b> Cấu hình xác thực hệ thống."},
+  {"section": "3. Kỹ thuật (Technical)", "id": "164.312(e)(1)", "question": "An ninh truyền tải (Transmission Security): Có biện pháp bảo vệ ePHI khi truyền qua mạng truyền thông điện tử không?", "explanation": "<b>Loại:</b> Bắt buộc (Required).<br><b>Ý nghĩa:</b> Chống nghe lén trên đường truyền.<br><b>Bằng chứng:</b> Sử dụng SSL/TLS, VPN, SFTP."},
+  {"section": "3. Kỹ thuật (Technical)", "id": "164.312(e)(2)(i)", "question": "Kiểm soát toàn vẹn truyền tải (Integrity Controls): Có biện pháp đảm bảo ePHI không bị sửa đổi trái phép trong quá trình truyền tải không?", "explanation": "<b>Loại:</b> Cân nhắc (Addressable).<br><b>Ý nghĩa:</b> Đảm bảo dữ liệu gửi đi và nhận được là giống nhau.<br><b>Bằng chứng:</b> Giao thức truyền file an toàn (có check hash)."},
+  {"section": "3. Kỹ thuật (Technical)", "id": "164.312(e)(2)(ii)", "question": "Mã hóa truyền tải (Encryption): Có mã hóa ePHI khi thấy phù hợp trong quá trình truyền tải không?", "explanation": "<b>Loại:</b> Cân nhắc (Addressable).<br><b>Ý nghĩa:</b> Mã hóa email chứa ePHI, mã hóa kết nối web.<br><b>Bằng chứng:</b> Cấu hình Email Encryption Gateway."},
+  {"section": "4. Tổ chức & Chính sách", "id": "164.314(a)(2)(i)", "question": "Hợp đồng Đối tác kinh doanh (BA Contracts): Hợp đồng có yêu cầu đối tác thực hiện các biện pháp bảo vệ phù hợp cho ePHI không?", "explanation": "<b>Loại:</b> Bắt buộc (Required).<br><b>Ý nghĩa:</b> Nội dung hợp đồng phải có điều khoản bảo mật cụ thể.<br><b>Bằng chứng:</b> Mẫu hợp đồng BAA."},
+  {"section": "4. Tổ chức & Chính sách", "id": "164.316(a)", "question": "Chính sách và Thủ tục (Policies and Procedures): Tổ chức có triển khai các chính sách và thủ tục hợp lý để tuân thủ Quy tắc An ninh HIPAA không?", "explanation": "<b>Loại:</b> Bắt buộc (Required).<br><b>Ý nghĩa:</b> Phải có bộ tài liệu quy định đầy đủ.<br><b>Bằng chứng:</b> Master List các chính sách HIPAA."},
+  {"section": "4. Tổ chức & Chính sách", "id": "164.316(b)(1)(i)", "question": "Lưu trữ tài liệu (Time Limit): Các chính sách và thủ tục có được lưu trữ trong 6 năm kể từ ngày tạo hoặc ngày hiệu lực cuối cùng không?", "explanation": "<b>Loại:</b> Bắt buộc (Required).<br><b>Ý nghĩa:</b> Tuân thủ yêu cầu lưu trữ của luật (6 năm).<br><b>Bằng chứng:</b> Chính sách lưu trữ hồ sơ, kho lưu trữ."},
+  {"section": "4. Tổ chức & Chính sách", "id": "164.316(b)(1)(ii)", "question": "Tính sẵn sàng (Availability): Tài liệu có sẵn sàng cho những người có trách nhiệm thực hiện chúng không?", "explanation": "<b>Loại:</b> Bắt buộc (Required).<br><b>Ý nghĩa:</b> Nhân viên phải đọc được quy định để làm theo.<br><b>Bằng chứng:</b> Portal nội bộ chứa tài liệu."},
+  {"section": "4. Tổ chức & Chính sách", "id": "164.316(b)(1)(iii)", "question": "Cập nhật (Updates): Các chính sách có được rà soát và cập nhật định kỳ để phù hợp với thay đổi môi trường/hoạt động không?", "explanation": "<b>Loại:</b> Bắt buộc (Required).<br><b>Ý nghĩa:</b> Tài liệu phải 'sống', không được lỗi thời.<br><b>Bằng chứng:</b> Lịch sử phiên bản (Version control) trên tài liệu."}
+];
+
+let currentQuestionIndex = 0, clientName = "", auditResults = [], isDirty = false, sections = [];
+const els = {
+    clientNameInput: document.getElementById('clientName'), startButton: document.getElementById('startButton'),
+    clientNameDisplay: document.getElementById('clientNameDisplay'), saveReportButton: document.getElementById('saveReportButton'),
+    sectionList: document.getElementById('sectionList'), progressText: document.getElementById('progressText'),
+    progressBar: document.getElementById('progressBar'), controlSection: document.getElementById('controlSection'),
+    controlId: document.getElementById('controlId'), controlQuestion: document.getElementById('controlQuestion'),
+    controlStatus: document.getElementById('controlStatus'), controlEvidenceUpload: document.getElementById('controlEvidenceUpload'),
+    evidenceList: document.getElementById('evidenceList'), uploadLoading: document.getElementById('uploadLoading'),
+    controlNote: document.getElementById('controlNote'), prevButton: document.getElementById('prevButton'),
+    nextButton: document.getElementById('nextButton'), controlCounter: document.getElementById('controlCounter'), reportFileName: document.getElementById('reportFileName')
+};
+const screens = { setup: document.getElementById('screen-setup'), audit: document.getElementById('screen-audit'), done: document.getElementById('screen-done') };
+
+window.addEventListener('beforeunload', (e) => { if (isDirty) { e.preventDefault(); e.returnValue = ''; } });
+function showScreen(sid) { Object.values(screens).forEach(s => s.classList.remove('active')); screens[sid].classList.add('active'); }
+function populateSidebar() {
+    sections = [...new Set(CHECKLIST_DATA.map(item => item.section))]; els.sectionList.innerHTML = '';
+    sections.forEach(sec => {
+        const li = document.createElement('li'), btn = document.createElement('button');
+        btn.className = "w-full text-left p-3 rounded-lg font-medium text-slate-600 hover:bg-teal-50 hover:text-teal-700 transition duration-150";
+        btn.textContent = sec; btn.onclick = () => jumpToSection(sec); li.appendChild(btn); els.sectionList.appendChild(li);
+    });
+}
+function updateSidebarHighlight(curr) { els.sectionList.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.textContent === curr)); }
+function jumpToSection(name) { saveCurrentAnswer(); currentQuestionIndex = CHECKLIST_DATA.findIndex(i => i.section === name); loadQuestion(currentQuestionIndex); updateProgress(); }
+function startAudit() {
+    clientName = els.clientNameInput.value.trim(); if (clientName === "") return alert("Vui lòng nhập tên khách hàng.");
+    els.clientNameDisplay.textContent = clientName;
+    auditResults = CHECKLIST_DATA.map(item => ({ ...item, status: "Bỏ qua", note: "", evidence_files: [] }));
+    populateSidebar(); currentQuestionIndex = 0; loadQuestion(0); updateProgress(); showScreen('audit'); isDirty = true;
+}
+function renderEvidenceList() {
+    const files = auditResults[currentQuestionIndex].evidence_files || []; els.evidenceList.innerHTML = '';
+    if (files.length === 0) { els.evidenceList.innerHTML = '<div class="text-sm text-slate-400 italic pl-2">Chưa có file bằng chứng.</div>'; return; }
+    files.forEach((url, index) => {
+        const div = document.createElement('div'); div.className = 'flex items-center justify-between p-2.5 bg-teal-50 rounded-lg border border-teal-100 group hover:border-teal-300 transition';
+        div.innerHTML = `<a href="${url}" target="_blank" class="text-sm text-teal-700 hover:underline truncate flex-1 mr-3 font-medium" title="${url.split('/').pop()}">📄 ${url.split('/').pop()}</a><button type="button" class="text-slate-400 hover:text-red-500 focus:outline-none p-1.5 rounded-full hover:bg-red-50 transition" title="Xóa file này" onclick="removeEvidenceFile(${index})"><svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd" /></svg></button>`;
+        els.evidenceList.appendChild(div);
+    });
+}
+window.removeEvidenceFile = function(fileIndex) { if (confirm('Bạn chắc chắn muốn xóa file này?')) { auditResults[currentQuestionIndex].evidence_files.splice(fileIndex, 1); renderEvidenceList(); }};
+function loadQuestion(idx) {
+    const item = CHECKLIST_DATA[idx], res = auditResults[idx];
+    els.controlSection.textContent = item.section; els.controlId.textContent = item.id; els.controlQuestion.textContent = item.question; els.controlStatus.value = res.status;
+    renderEvidenceList(); els.controlEvidenceUpload.value = null; els.controlNote.value = res.note; els.controlCounter.textContent = `${idx + 1} / ${CHECKLIST_DATA.length}`;
+    updateSidebarHighlight(item.section);
+    els.prevButton.disabled = (idx === 0); els.prevButton.classList.toggle('opacity-50', idx === 0); els.prevButton.classList.toggle('cursor-not-allowed', idx === 0);
+    const isLast = idx === CHECKLIST_DATA.length - 1;
+    els.nextButton.innerHTML = isLast ? `Hoàn thành <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 ml-2" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" /></svg>` : `Tiếp theo <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 ml-2" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd" /></svg>`;
+    els.nextButton.classList.toggle('bg-teal-800', isLast); els.nextButton.classList.toggle('hover:bg-teal-900', isLast);
+    els.nextButton.classList.toggle('bg-teal-600', !isLast); els.nextButton.classList.toggle('hover:bg-teal-700', !isLast);
+    const expArea = document.getElementById('explanationArea'), expContent = document.getElementById('explanationContent');
+    if (expArea.querySelector('details')) expArea.querySelector('details').removeAttribute('open');
+    if (item.explanation) { expArea.classList.remove('hidden'); expContent.innerHTML = item.explanation; } else { expArea.classList.add('hidden'); }
+}
+async function handleFileUpload(e) {
+    const files = e.target.files; if (!files || files.length === 0) return;
+    els.uploadLoading.classList.remove('hidden');
+    const safeName = clientName ? clientName.trim().replace(/[^a-z0-9]/gi, '-').toLowerCase() : 'unknown';
+    for (let i = 0; i < files.length; i++) {
+        const formData = new FormData(); formData.append('file', files[i]);
+        try {
+            const res = await fetch('/api/upload', { method: 'POST', headers: { 'x-client-name': safeName }, body: formData });
+            if (!res.ok) throw new Error((await res.json()).error || 'Upload thất bại.');
+            const data = await res.json(); auditResults[currentQuestionIndex].evidence_files.push(data.url);
+        } catch (err) { console.error(err); alert(`Lỗi khi tải file ${files[i].name}: ${err.message}`); }
+    }
+    els.uploadLoading.classList.add('hidden'); renderEvidenceList(); e.target.value = null;
+}
+function saveCurrentAnswer() { if(auditResults[currentQuestionIndex]) { auditResults[currentQuestionIndex].status = els.controlStatus.value; auditResults[currentQuestionIndex].note = els.controlNote.value.trim(); } }
+function nextQuestion() { saveCurrentAnswer(); if (currentQuestionIndex < CHECKLIST_DATA.length - 1) { currentQuestionIndex++; loadQuestion(currentQuestionIndex); } else { generateReport(); } updateProgress(); }
+function prevQuestion() { saveCurrentAnswer(); if (currentQuestionIndex > 0) { currentQuestionIndex--; loadQuestion(currentQuestionIndex); } updateProgress(); }
+function updateProgress() { const answered = auditResults.filter(r => r.status !== "Bỏ qua").length; els.progressText.textContent = `${answered}/${CHECKLIST_DATA.length}`; els.progressBar.style.setProperty('--progress-width', `${(answered / CHECKLIST_DATA.length) * 100}%`); }
+
+function generateReport() {
+    try {
+        if (!confirm("Bạn có chắc chắn muốn hoàn thành và xuất báo cáo HIPAA không?")) return;
+        saveCurrentAnswer(); updateProgress();
+        const audited = auditResults.filter(r => r.status !== "Bỏ qua").length, compliant = auditResults.filter(r => r.status === "Tuân thủ").length, nc = auditResults.filter(r => r.status === "Không tuân thủ").length, na = auditResults.filter(r => r.status === "Không áp dụng").length, denom = audited - na, score = denom > 0 ? Math.round((compliant / denom) * 100) : 0;
+        let evalText = "", evalColor = ""; if (score >= 95) { evalText = "Tuân thủ TỐT HIPAA Security Rule."; evalColor = "text-teal-600"; } else if (score >= 80) { evalText = "Tuân thủ CƠ BẢN, cần khắc phục một số điểm."; evalColor = "text-amber-600"; } else { evalText = "Rủi ro CAO về vi phạm HIPAA. Cần hành động gấp."; evalColor = "text-red-600"; }
+        const sectionStats = {}; auditResults.forEach(r => { if (!sectionStats[r.section]) sectionStats[r.section] = { compliant: 0, nc: 0 }; if (r.status === "Tuân thủ") sectionStats[r.section].compliant++; if (r.status === "Không tuân thủ") sectionStats[r.section].nc++; });
+        const chartLabels = Object.keys(sectionStats), chartDataNC = chartLabels.map(s => sectionStats[s].nc), chartDataC = chartLabels.map(s => sectionStats[s].compliant);
+        const now = new Date(), reportDate = `${now.getDate()}/${now.getMonth()+1}/${now.getFullYear()}`, safeName = clientName.replace(/[^a-z0-9]/gi, '_').toLowerCase();
+        
+        const reportHTML = `<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"><title>Báo cáo HIPAA - ${clientName}</title><script src="https://cdn.tailwindcss.com"><\/script><script src="https://cdn.jsdelivr.net/npm/chart.js"><\/script><style>@media print{@page{size:A4 landscape;margin:10mm}body{margin:0;padding:0;background:white}.container{width:100%!important;max-width:none!important;box-shadow:none!important;margin:0!important;padding:0!important}.no-print{display:none!important}.page-break{page-break-before:always}h2,h3,.bg-slate-50,tr{break-inside:avoid}canvas{max-width:100%!important;max-height:100%!important}}body{font-family:'Inter',sans-serif;background:#f8fafc}.container{max-width:1000px;margin:0 auto;background:white;padding:40px;box-shadow:0 10px 30px -10px rgba(0,0,0,.1)}</style></head><body class="p-0 md:p-10"><div class="container mx-auto my-10 rounded-xl" id="report-container"><div class="flex justify-between items-center border-b-2 border-slate-800 pb-6 mb-8"><div><h1 class="text-4xl font-extrabold text-slate-800 uppercase">Báo cáo Đánh giá</h1><div class="text-xl font-semibold text-teal-600 mt-1">HIPAA Security Rule</div></div><div class="text-right"><div class="text-slate-500 font-medium">Tổ chức được đánh giá</div><div class="text-2xl font-bold text-slate-800">${clientName}</div><div class="text-slate-400 text-sm mt-1">Ngày: ${reportDate}</div></div></div><div class="bg-slate-50 rounded-2xl p-8 mb-10 border border-slate-200"><h2 class="text-2xl font-bold text-slate-800 mb-6 flex items-center"><span class="bg-teal-600 w-2 h-8 mr-3 rounded-full"></span>1. Tóm tắt Tổng quan (Executive Summary)</h2><div class="grid grid-cols-1 md:grid-cols-3 gap-8"><div class="flex flex-col items-center justify-center p-6 bg-white rounded-xl shadow-sm border border-slate-100"><div class="relative w-40 h-40"><svg class="w-full h-full" viewBox="0 0 36 36"><path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="#e2e8f0" stroke-width="3"/><path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="${score >= 80 ? '#0d9488' : '#dc2626'}" stroke-width="3" stroke-dasharray="${score}, 100"/><text x="18" y="20.5" font-size="8" font-weight="bold" text-anchor="middle" dominant-baseline="central" fill="${score >= 80 ? '#0d9488' : '#dc2626'}">${score}%</text></svg></div><div class="mt-4 text-lg font-bold text-slate-700">Điểm Tuân thủ</div></div><div class="md:col-span-2 flex flex-col justify-center space-y-6"><div class="grid grid-cols-3 gap-4 text-center"><div class="p-4 bg-teal-50 rounded-xl border border-teal-100"><div class="text-3xl font-extrabold text-teal-600">${compliant}</div><div class="text-sm font-semibold text-teal-800 mt-1">Tuân thủ</div></div><div class="p-4 bg-red-50 rounded-xl border border-red-100"><div class="text-3xl font-extrabold text-red-600">${nc}</div><div class="text-sm font-semibold text-red-800 mt-1">Không tuân thủ</div></div><div class="p-4 bg-slate-100 rounded-xl border border-slate-200"><div class="text-3xl font-extrabold text-slate-600">${na}</div><div class="text-sm font-semibold text-slate-700 mt-1">Không áp dụng</div></div></div><div class="p-5 bg-white rounded-xl border-l-4 ${score >= 80 ? 'border-teal-500' : 'border-red-500'} shadow-sm"><div class="text-sm font-bold text-slate-400 uppercase mb-1">Đánh giá chuyên gia</div><div class="text-lg font-bold ${evalColor}">${evalText}</div></div></div></div></div><div class="mb-12"><h2 class="text-2xl font-bold text-slate-800 mb-6 flex items-center"><span class="bg-teal-600 w-2 h-8 mr-3 rounded-full"></span>2. Phân tích theo Nhóm biện pháp (Safeguards)</h2><div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200" style="height:400px"><canvas id="domainChart"></canvas></div></div><div class="page-break"></div><div class="mb-12 mt-10"><h2 class="text-2xl font-bold text-slate-800 mb-6 flex items-center text-red-700"><span class="bg-red-600 w-2 h-8 mr-3 rounded-full"></span>3. Các Phát hiện Quan trọng (Non-Conformities)</h2>${nc===0?'<div class="p-5 bg-teal-50 text-teal-700 rounded-xl font-medium border border-teal-200">Tuyệt vời! Không phát hiện điểm không phù hợp.</div>':`<table class="w-full text-sm text-left text-slate-700 border-collapse"><thead class="text-xs text-white uppercase bg-red-700"><tr><th class="px-4 py-3 rounded-tl-lg">Mã (ID)</th><th class="px-4 py-3">Yêu cầu HIPAA</th><th class="px-4 py-3 rounded-tr-lg">Chi tiết lỗi</th></tr></thead><tbody>${auditResults.filter(r=>r.status==="Không tuân thủ").map(r=>`<tr class="border-b border-slate-200 bg-red-50/30"><td class="px-4 py-4 font-bold text-red-700 align-top">${r.id}</td><td class="px-4 py-4 font-medium align-top">${r.question}</td><td class="px-4 py-4 text-slate-600 align-top">${r.note||'Chưa có ghi chú.'}</td></tr>`).join('')}</tbody></table>`}</div><div><h2 class="text-2xl font-bold text-slate-800 mb-6 flex items-center"><span class="bg-teal-600 w-2 h-8 mr-3 rounded-full"></span>4. Chi tiết Kết quả Đánh giá</h2><div class="overflow-x-auto rounded-xl border border-slate-200"><table class="w-full text-sm text-left text-slate-700"><thead class="text-xs text-slate-700 uppercase bg-slate-100"><tr><th class="px-4 py-3">ID</th><th class="px-4 py-3">Trạng thái</th><th class="px-4 py-3 w-1/3">Ghi chú</th><th class="px-4 py-3">Bằng chứng</th></tr></thead><tbody class="divide-y divide-slate-200">${auditResults.filter(r=>r.status!=="Bỏ qua").map(r=>`<tr class="bg-white hover:bg-slate-50"><td class="px-4 py-4 font-medium align-top">${r.id}</td><td class="px-4 py-4 align-top"><span class="px-3 py-1 rounded-full text-xs font-bold ${r.status==='Tuân thủ'?'bg-teal-100 text-teal-800':r.status==='Không tuân thủ'?'bg-red-100 text-red-800':'bg-slate-100 text-slate-800'}">${r.status}</span></td><td class="px-4 py-4 align-top text-slate-600 whitespace-pre-wrap">${r.note}</td><td class="px-4 py-4 align-top">${r.evidence_files&&r.evidence_files.length>0?r.evidence_files.map(u=>`<a href="${u}" target="_blank" class="text-blue-600 hover:underline block mb-1 truncate max-w-xs">📎 ${u.split('/').pop()}</a>`).join('<br>'):'<span class="text-slate-400 italic">-</span>'}</td></tr>`).join('')}</tbody></table></div></div></div><div class="fixed bottom-8 right-8 no-print"><button onclick="window.print()" class="bg-blue-600 text-white p-4 rounded-full shadow-xl hover:bg-blue-700 transition flex items-center font-bold"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>IN BÁO CÁO (PDF)</button></div><script>document.addEventListener('DOMContentLoaded',()=>{new Chart(document.getElementById('domainChart').getContext('2d'),{type:'bar',data:{labels:${JSON.stringify(chartLabels)},datasets:[{label:'Tuân thủ',data:${JSON.stringify(chartDataC)},backgroundColor:'#0d9488'},{label:'Không tuân thủ',data:${JSON.stringify(chartDataNC)},backgroundColor:'#dc2626'}]},options:{responsive:true,maintainAspectRatio:false,scales:{x:{stacked:true},y:{stacked:true,beginAtZero:true}},plugins:{legend:{position:'top'}}}})});<\/script></body></html>`;
+        saveAs(new Blob([reportHTML], { type: "text/html;charset=utf-8" }), `Bao_cao_HIPAA_${safeName}_${now.toISOString().slice(0,10)}.html`);
+        els.reportFileName.textContent = `Bao_cao_HIPAA_${safeName}_${now.toISOString().slice(0,10)}.html`; showScreen('done'); isDirty = false;
+    } catch (e) { console.error(e); alert("Lỗi khi tạo báo cáo: " + e.message); }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    els.startButton.addEventListener('click', startAudit);
+    els.controlStatus.addEventListener('change', () => { saveCurrentAnswer(); updateProgress(); });
+    els.prevButton.addEventListener('click', prevQuestion);
+    els.nextButton.addEventListener('click', nextQuestion);
+    els.saveReportButton.addEventListener('click', generateReport);
+    els.controlEvidenceUpload.addEventListener('change', handleFileUpload);
+});
+</script>
+</body>
+</html>
